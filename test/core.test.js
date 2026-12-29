@@ -79,6 +79,8 @@ test('admin commands are refused for other users', async () => {
   assert.match(await dispatch('licenses', 'someone', ''), /admins only/);
   assert.doesNotMatch(await dispatch('help', 'someone', ''), /\/revoke/);
   assert.match(await dispatch('help', 'admin', ''), /\/revoke/);
+  assert.match(await dispatch('help', 'admin', 'revoke'), /Who can use it: Admins/);
+  assert.match(await dispatch('help', 'someone', 'revoke'), /Unknown command/);
 });
 
 test('tickets reach staff and stay private', async () => {
@@ -93,6 +95,8 @@ test('tickets reach staff and stay private', async () => {
 test('buy builds checkout links', async () => {
   const { dispatch } = setup({ listProducts: async () => [{ id: 'p1', name: 'Pro', price: 10, currency: 'usd' }] });
   assert.match(await dispatch('buy', 'u1', ''), /https:\/\/pay\.licensechain\.app\/checkout\/p1/);
+  assert.match(await dispatch('buy', 'u1', 'pro'), /checkout\/p1/);
+  assert.match(await dispatch('buy', 'u1', 'missing'), /Product not found/);
 });
 
 test('analytics falls back to app stats', async () => {

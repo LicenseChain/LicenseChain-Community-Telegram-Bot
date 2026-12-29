@@ -34,9 +34,9 @@ The bot uses long polling, so it needs no public URL. Commands that involve lice
 
 | Command | What it does | Who can use it |
 | --- | --- | --- |
-| `/help` | Show available commands | Everyone |
+| `/help [command]` | Show available commands | Everyone |
 | `/validate <key>` | Check a license key for this app | Everyone |
-| `/buy` | Show checkout links for your active products | Everyone |
+| `/buy [product]` | Show checkout links for your active products | Everyone |
 | `/ticket <subject> <description>` | Open a support ticket | Everyone |
 | `/tickets` | List your tickets, or all open tickets for admins | Everyone |
 | `/viewticket <id>` | View a ticket | Everyone |
@@ -44,11 +44,11 @@ The bot uses long polling, so it needs no public URL. Commands that involve lice
 | `/license <key>` | Show license details | Admins |
 | `/licenses [page]` | List licenses | Admins |
 | `/create <plan> [email] [days]` | Create a license | Admins |
-| `/extend <key> <days>` | Extend a license | Admins |
+| `/extend <key> <days>` | Extend a license from its expiry date, or from today if expired | Admins |
 | `/update <key> <plan\|email> <value>` | Change a license plan or email | Admins |
 | `/revoke <key>` | Revoke a license | Admins |
 | `/activate <key>` | Reactivate a license | Admins |
-| `/analytics` | Show license and sales totals | Admins |
+| `/analytics` | Show app license totals and account sales | Admins |
 
 `plan` is one of `FREE`, `PRO`, `BUSINESS`, or `ENTERPRISE`. Checking a license from chat does not use a device seat.
 

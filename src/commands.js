@@ -46,15 +46,30 @@ function describeTicket(t) {
 
 const arg = (name, description, required = true) => ({ name, description, required });
 
+const usage = (c) => `/${c.name} ${c.args.map((a) => (a.required ? `<${a.name}>` : `[${a.name}]`)).join(' ')}`.trim();
+const helpLine = (c) => `${usage(c)} - ${c.description}`;
+
+function checkout(ctx, p) {
+  const price = p.price != null ? ` (${p.price} ${String(p.currency || 'USD').toUpperCase()})` : '';
+  return `${clean(p.name, 80)}${price}\n${ctx.config.payUrl}/checkout/${encodeURIComponent(p.id)}`;
+}
+
 const commands = [
   {
     name: 'help',
     description: 'Show the available commands',
-    args: [],
-    run: async (ctx) => commands
-      .filter((c) => !c.admin || ctx.isAdmin)
-      .map((c) => `/${c.name} ${c.args.map((a) => (a.required ? `<${a.name}>` : `[${a.name}]`)).join(' ')}`.trim() + ` - ${c.description}`)
-      .join('\n'),
+    args: [arg('command', 'Command to describe', false)],
+    run: async (ctx, a) => {
+      if (a.command) {
+        const c = byName.get(String(a.command).toLowerCase().replace(/^\//, ''));
+        if (!c || (c.admin && !ctx.isAdmin)) throw new UserError('Unknown command. Try /help.');
+        return [usage(c), c.description, `Who can use it: ${c.admin ? 'Admins' : 'Everyone'}`,
+          ...c.args.map((x) => `${x.name}: ${x.description}`)].join('\n');
+      }
+      const lines = ['Commands', ...commands.filter((c) => !c.admin).map(helpLine)];
+      if (ctx.isAdmin) lines.push('', 'Admins', ...commands.filter((c) => c.admin).map(helpLine));
+      return lines.join('\n');
+    },
   },
   {
     name: 'validate',
@@ -69,14 +84,17 @@ const commands = [
   {
     name: 'buy',
     description: 'Show checkout links for available products',
-    args: [],
-    run: async (ctx) => {
+    args: [arg('product', 'Product name or ID', false)],
+    run: async (ctx, a) => {
       const products = await ctx.api.listProducts();
       if (!products.length) return 'No products are available right now.';
-      return products.slice(0, 10).map((p) => {
-        const price = p.price != null ? ` (${p.price} ${String(p.currency || 'USD').toUpperCase()})` : '';
-        return `${clean(p.name, 80)}${price}\n${ctx.config.payUrl}/checkout/${encodeURIComponent(p.id)}`;
-      }).join('\n\n');
+      if (a.product) {
+        const q = String(a.product).trim().toLowerCase();
+        const match = products.find((p) => String(p.id).toLowerCase() === q || String(p.name).toLowerCase() === q);
+        if (!match) throw new UserError('Product not found. Use /buy to see available products.');
+        return checkout(ctx, match);
+      }
+      return products.slice(0, 10).map((p) => checkout(ctx, p)).join('\n\n');
     },
   },
   {
@@ -155,7 +173,7 @@ const commands = [
   },
   {
     name: 'extend',
-    description: 'Extend a license',
+    description: 'Extend a license from its expiry date, or from today if expired',
     admin: true,
     args: [arg('key', 'License key'), arg('days', 'Days to add')],
     run: async (ctx, a) => `License extended.\n${describeLicense(await ctx.api.extendLicense(licenseKey(a.key), int(a.days, 'Days')))}`,
@@ -181,7 +199,7 @@ const commands = [
     args: [arg('key', 'License key')],
     run: async (ctx, a) => {
       await ctx.api.revokeLicense(licenseKey(a.key));
-      return 'License revoked.';
+      return 'License revoked. Use /activate to restore it.';
     },
   },
   {
@@ -196,7 +214,7 @@ const commands = [
   },
   {
     name: 'analytics',
-    description: 'Show license and sales totals for your account',
+    description: 'Show app license totals and account sales',
     admin: true,
     args: [],
     run: async (ctx) => {
@@ -229,6 +247,12 @@ function parseTextArgs(command, text) {
   const out = {};
   if (!rest || !command.args.length) return out;
   if (command.name === 'ticket') {
+    const quoted = /^"([^"]+)"\s+([\s\S]+)$/.exec(rest);
+    if (quoted) {
+      out.subject = quoted[1].trim();
+      out.description = quoted[2].trim().replace(/^"([\s\S]*)"$/, '$1');
+      return out;
+    }
     const [subject, ...body] = rest.includes('|') ? rest.split('|') : rest.split(/\s+/);
     out.subject = subject.trim();
     out.description = body.join(rest.includes('|') ? '|' : ' ').trim();
@@ -271,7 +295,7 @@ function createDispatcher({ config, api, store, sendToStaff, limit = 10, windowM
     const args = typeof input === 'string' ? parseTextArgs(command, input) : input || {};
     const missing = command.args.filter((a) => a.required && !args[a.name]);
     if (missing.length) {
-      return `Usage: /${command.name} ${command.args.map((a) => (a.required ? `<${a.name}>` : `[${a.name}]`)).join(' ')}`;
+      return `Usage: ${usage(command)}`;
     }
     try {
       return await command.run({ config, api, store, userId: uid, isAdmin, notifyStaff }, args);
