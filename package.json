@@ -1,0 +1,20 @@
+{
+  "name": "licensechain-community-telegram-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted Telegram bot for checking and managing LicenseChain licenses",
+  "license": "MIT",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "check": "node --env-file-if-exists=.env src/check.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@licensechain/nodejs-sdk": "^1.0.3",
+    "node-telegram-bot-api": "^1.2.0"
+  }
+}
